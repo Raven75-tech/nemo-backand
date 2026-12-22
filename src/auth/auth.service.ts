@@ -48,6 +48,19 @@ export class AuthService {
         },
       });
     } catch (error) {
+        if (typeof error === 'object' && error !== null) {
+    const prismaError = error as {
+      code?: string;
+      message?: string;
+      meta?: unknown;
+    };
+
+    console.error('Prisma registration error:', {
+      code: prismaError.code,
+      message: prismaError.message,
+      meta: prismaError.meta,
+    });
+  }
       if (isUniqueConstraintError(error)) {
         throw new ConflictException('An account with this email already exists.');
       }
