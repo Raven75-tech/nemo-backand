@@ -1,0 +1,265 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum IncomeFrequency {
+  ONE_TIME
+  WEEKLY
+  BIWEEKLY
+  SEMI_MONTHLY
+  MONTHLY
+  QUARTERLY
+  ANNUALLY
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum BudgetPeriod {
+  WEEKLY
+  MONTHLY
+  YEARLY
+  CUSTOM
+}
+
+enum SavingsGoalStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum BankStatementStatus {
+  UPLOADED
+  PROCESSING
+  REVIEW_REQUIRED
+  PROCESSED
+  COMPLETED
+  FAILED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+model User {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  email                  String                  @unique @db.VarChar(320)
+  passwordHash           String                  @db.VarChar(255)
+  displayName            String?                 @db.VarChar(120)
+  currency               String                  @default("USD") @db.Char(3)
+  financialProfile       FinancialProfile?
+  incomes                Income[]
+  transactions           Transaction[]
+  budgets                Budget[]
+  savingsGoals           SavingsGoal[]
+  bankStatements         BankStatement[]
+  conversations          Conversation[]
+  notificationPreference NotificationPreference?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+
+  @@index([createdAt])
+}
+
+model FinancialProfile {
+  id                      String    @id @default(uuid()) @db.Uuid
+  userId                  String    @unique @db.Uuid
+  name                    String?   @db.VarChar(120)
+  ageRange                String?   @db.VarChar(32)
+  employmentStatus        String?   @db.VarChar(32)
+  occupation              String?   @db.VarChar(120)
+  incomeAmount            Decimal?  @db.Decimal(14, 2)
+  incomePeriod            String?   @db.VarChar(16)
+  primaryIncomeSource     String?   @db.VarChar(120)
+  additionalIncomeSources String[]  @default([])
+  payFrequency            String?   @db.VarChar(24)
+  housingExpense          Decimal?  @db.Decimal(14, 2)
+  groceriesExpense        Decimal?  @db.Decimal(14, 2)
+  transportationExpense   Decimal?  @db.Decimal(14, 2)
+  utilitiesExpense        Decimal?  @db.Decimal(14, 2)
+  shoppingExpense         Decimal?  @db.Decimal(14, 2)
+  entertainmentExpense    Decimal?  @db.Decimal(14, 2)
+  subscriptionsExpense    Decimal?  @db.Decimal(14, 2)
+  healthcareExpense       Decimal?  @db.Decimal(14, 2)
+  otherExpenses           Decimal?  @db.Decimal(14, 2)
+  currentSavings          Decimal?  @db.Decimal(14, 2)
+  existingDebt            Decimal?  @db.Decimal(14, 2)
+  monthlyDebtRepayments   Decimal?  @db.Decimal(14, 2)
+  otherCommitments        Decimal?  @db.Decimal(14, 2)
+  financialGoals          String[]  @default([])
+  financialChallenges     String[]  @default([])
+  onboardingStep          Int       @default(0)
+  onboardingCompletedAt   DateTime?
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+}
+
+model Income {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @db.Uuid
+  source      String          @db.VarChar(120)
+  amountMinor BigInt
+  currency    String          @db.Char(3)
+  frequency   IncomeFrequency @default(ONE_TIME)
+  receivedAt  DateTime
+  description String?         @db.Text
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([userId, receivedAt])
+}
+
+model Transaction {
+  id              String                    @id @default(uuid()) @db.Uuid
+  userId          String                    @db.Uuid
+  type            TransactionType
+  amountMinor     BigInt
+  currency        String                    @db.Char(3)
+  category        String                    @db.VarChar(100)
+  merchant        String?                   @db.VarChar(160)
+  description     String?                   @db.Text
+  statementImport BankStatementTransaction? @relation("StatementImportedTransaction")
+  occurredAt      DateTime
+  user            User                      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  @@index([userId, occurredAt])
+  @@index([userId, category, occurredAt])
+}
+
+model Budget {
+  id               String       @id @default(uuid()) @db.Uuid
+  userId           String       @db.Uuid
+  name             String       @db.VarChar(120)
+  category         String       @db.VarChar(100)
+  amountLimitMinor BigInt
+  currency         String       @db.Char(3)
+  period           BudgetPeriod @default(MONTHLY)
+  startDate        DateTime
+  endDate          DateTime?
+  isActive         Boolean      @default(true)
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([userId, isActive, period])
+}
+
+model SavingsGoal {
+  id                String            @id @default(uuid()) @db.Uuid
+  userId            String            @db.Uuid
+  name              String            @db.VarChar(120)
+  targetAmountMinor BigInt
+  savedAmountMinor  BigInt            @default(0)
+  currency          String            @db.Char(3)
+  targetDate        DateTime?
+  status            SavingsGoalStatus @default(ACTIVE)
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([userId, status, targetDate])
+}
+
+model BankStatement {
+  id            String                     @id @default(uuid()) @db.Uuid
+  userId        String                     @db.Uuid
+  fileName      String                     @db.VarChar(255)
+  storageKey    String                     @db.VarChar(512)
+  mimeType      String                     @db.VarChar(120)
+  sizeBytes     BigInt
+  status        BankStatementStatus        @default(UPLOADED)
+  periodStart   DateTime?
+  periodEnd     DateTime?
+  processedAt   DateTime?
+  failureReason String?                    @db.Text
+  transactions  BankStatementTransaction[]
+  user          User                       @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt     DateTime                   @default(now())
+  updatedAt     DateTime                   @updatedAt
+
+  @@unique([userId, storageKey])
+  @@index([userId, status, createdAt])
+}
+
+model BankStatementTransaction {
+  id               String           @id @default(uuid()) @db.Uuid
+  bankStatementId  String           @db.Uuid
+  transactionId    String?          @unique @db.Uuid
+  occurredAt       DateTime?
+  description      String?          @db.Text
+  amountMinor      BigInt?
+  type             TransactionType?
+  category         String?          @db.VarChar(100)
+  balanceMinor     BigInt?
+  isDuplicate      Boolean          @default(false)
+  isExcluded       Boolean          @default(false)
+  validationErrors String[]         @default([])
+  bankStatement    BankStatement    @relation(fields: [bankStatementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  transaction      Transaction?     @relation("StatementImportedTransaction", fields: [transactionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([bankStatementId, occurredAt])
+  @@index([bankStatementId, isDuplicate])
+}
+
+model Conversation {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  title     String?   @db.VarChar(160)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  messages  Message[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+model Message {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  role           MessageRole
+  content        String       @db.Text
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([conversationId, createdAt])
+}
+
+model NotificationPreference {
+  id                        String   @id @default(uuid()) @db.Uuid
+  userId                    String   @unique @db.Uuid
+  notificationsEnabled      Boolean  @default(false)
+  emailEnabled              Boolean  @default(true)
+  pushEnabled               Boolean  @default(false)
+  transactionAlerts         Boolean  @default(true)
+  budgetAlerts              Boolean  @default(true)
+  savingsGoalAlerts         Boolean  @default(true)
+  marketingEnabled          Boolean  @default(false)
+  monthlyBudgetReminders    Boolean  @default(true)
+  savingsGoalReminders      Boolean  @default(true)
+  spendingLimitAlerts       Boolean  @default(true)
+  monthlyFinancialSummaries Boolean  @default(true)
+  expoPushToken             String?  @db.VarChar(255)
+  user                      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+}
